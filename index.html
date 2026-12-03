@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Rutt-Etra Studio v1.9.14 - Color Engine (Hi-Fi)</title>
+    <style>
+        :root {
+            --bg: #000;
+            --fg: #fff;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        button:focus-visible, input:focus-visible { outline: 1px solid var(--fg); outline-offset: 2px; }
+        body { 
+            margin: 0; background: var(--bg); color: var(--fg);
+            font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+            overflow: hidden; display: flex; align-items: center; justify-content: center; 
+            height: 100vh; width: 100vw; position: fixed;
+        }
+
+        .window { 
+            width: 100vw; height: 100vh; background: var(--bg);
+            display: flex; flex-direction: column;
+        }
+
+        .main-layout {
+            display: grid; grid-template-columns: 220px 1fr 220px; flex-grow: 1; gap: 4px; padding: 10px 4px 4px; overflow: hidden;
+        }
+
+        .control-col { display: flex; flex-direction: column; gap: 4px; justify-content: space-between; }
+
+        .center-col { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+
+        .control-group { 
+            background: var(--bg); border: 1px solid var(--fg); padding: 15px 8px 10px 8px; 
+            position: relative; display: flex; flex-direction: column; gap: 8px;
+        }
+        .group-label { 
+            position: absolute; top: -7px; left: 8px; background: var(--bg); 
+            padding: 0 4px; font-weight: bold; font-size: 10px; text-transform: uppercase;
+        }
+
+        #viewport { 
+            background: #000; border: 1px solid var(--fg);
+            cursor: crosshair; touch-action: none; position: relative; overflow: hidden; flex-grow: 1;
+        }
+
+        /* Barra del Reproductor */
+        .player-bar {
+            background: var(--bg); border: 1px solid var(--fg); padding: 6px;
+            display: flex; align-items: center; gap: 8px; height: 42px;
+        }
+        .play-btn { width: 34px; height: 24px; font-size: 9px; font-weight: bold; padding: 0; }
+        .time-scrub { -webkit-appearance: none; appearance: none; flex-grow: 1; height: 6px; background: #000; border: 1px solid var(--fg); border-radius: 3px; }
+        .time-scrub::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 14px; height: 20px; background: var(--fg);
+            border: 2px solid #000;
+            cursor: pointer;
+        }
+        .time-display { font-family: monospace; font-size: 11px; font-weight: bold; background: #000; color: var(--fg); padding: 2px 6px; border: 1px solid var(--fg); min-width: 90px; white-space: nowrap; text-align: center; }
+
+        .win-btn { 
+            width: 100%; height: 28px; background: var(--bg); color: var(--fg);
+            border: 1px solid var(--fg); font-family: inherit; font-size: 10px; font-weight: bold;
+            text-transform: uppercase; letter-spacing: 0.04em;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .win-btn:not(:disabled):hover, .win-btn:not(:disabled):active { background: var(--fg); color: var(--bg); }
+        .win-btn:disabled { border-style: dashed; cursor: default; }
+        .win-btn.active-mode, .win-btn.recording-mode, .win-btn.audio-track-mode { background: var(--fg); color: var(--bg); }
+
+        .color-row { display: flex; align-items: center; justify-content: space-between; background: #000; color: var(--fg); padding: 4px; border: 1px solid var(--fg); margin-top: 2px; }
+        .color-label { font-size: 9px; font-weight: bold; text-transform: uppercase; }
+        .ps-picker { 
+            -webkit-appearance: none; border: 1px solid var(--fg);
+            width: 40px; height: 20px; cursor: pointer; background: none; padding: 0;
+        }
+        .ps-picker::-webkit-color-swatch-wrapper { padding: 0; }
+        .ps-picker::-webkit-color-swatch { border: none; }
+
+        .fader-box { display: flex; flex-direction: column; align-items: center; padding: 6px 0; background: #000; border: 1px solid var(--fg); }
+        .knob-label { font-size: 8px; font-weight: bold; margin-bottom: 8px; color: var(--fg); text-transform: uppercase; letter-spacing: 0.04em; }
+        
+        input[type=range].rack-knob { -webkit-appearance: none; appearance: none; width: 80%; height: 6px; background: #000; border: 1px solid var(--fg); border-radius: 3px; }
+        input[type=range].rack-knob::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--fg);
+            border: 3px solid #000; box-shadow: 0 0 0 1px var(--fg);
+            background-image: radial-gradient(circle at 50% 15%, #000 15%, transparent 22%);
+            cursor: pointer;
+        }
+
+        .val-txt { font-family: monospace; font-size: 10px; margin-top: 5px; font-weight: bold; }
+        canvas { width: 100% !important; height: 100% !important; display: block; }
+        .btn-sw { width: 30px; height: 28px; background: var(--bg); color: var(--fg); border: 1px solid var(--fg); cursor: pointer; font-family: inherit; font-size: 9px; font-weight: bold; text-transform: uppercase; }
+        .btn-sw:not(:disabled):hover, .btn-sw:not(:disabled):active { background: var(--fg); color: var(--bg); }
+        .license-bar { flex: 0 0 auto; border-top: 1px solid var(--fg); padding: 6px 8px; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.06em; text-align: center; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<div class="window">
+    <div class="main-layout">
+        <div class="control-col">
+            <div class="control-group">
+                <span class="group-label">Source</span>
+                <button class="win-btn" onclick="document.getElementById('file-input').click()">LOAD MEDIA</button>
+                <div style="display:flex; gap:2px;">
+                    <button id="btnColor" class="win-btn" style="flex:1">RGB</button>
+                    <button id="btnBW" class="win-btn active-mode" style="flex:1">B&N</button>
+                </div>
+                <input type="file" id="file-input" style="display:none" accept="image/*,video/*">
+            </div>
+
+            <div class="control-group">
+                <span class="group-label">Color Swatch</span>
+                <div class="color-row">
+                    <span class="color-label">LINES (B&N)</span>
+                    <input type="color" id="lineColor" class="ps-picker" value="#ffffff">
+                </div>
+                <div class="color-row">
+                    <span class="color-label">BACKGROUND</span>
+                    <input type="color" id="bgColor" class="ps-picker" value="#000000">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <span class="group-label">Audio Input</span>
+                <div style="display:flex; gap:5px; align-items:center;">
+                    <button id="btnCam" class="win-btn" style="flex-grow:1">CAMERA ON</button>
+                    <button id="btnSwitchCam" class="btn-sw">SW</button>
+                </div>
+                <button id="btnMic" class="win-btn">MIC SIGNAL</button>
+                <button id="btnAudioTrack" class="win-btn" onclick="document.getElementById('audio-input').click()">LOAD TRACK</button>
+                <input type="file" id="audio-input" style="display:none" accept="audio/*">
+                
+                <div class="fader-box">
+                    <span class="knob-label">AUDIO SENSITIVITY</span>
+                    <input type="range" id="micSens" class="rack-knob" min="0.1" max="5" step="0.1" value="1.5">
+                    <span class="val-txt" id="v-micSens">1.5</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="center-col">
+            <div id="viewport"></div>
+            <!-- Barra de control del reproductor -->
+            <div class="player-bar">
+                <button id="btnPlayPause" class="win-btn play-btn" disabled>PAUSE</button>
+                <input type="range" id="playerScrub" class="time-scrub" min="0" max="100" value="0" disabled>
+                <div id="playerTime" class="time-display">00:00 / 00:00</div>
+            </div>
+        </div>
+
+        <div class="control-col">
+            <div class="control-group">
+                <span class="group-label">Geometry</span>
+                <div class="fader-box">
+                    <span class="knob-label">SCAN SPACING</span>
+                    <input type="range" id="spacing" class="rack-knob" min="2" max="20" value="6">
+                    <span class="val-txt" id="v-spacing">6</span>
+                </div>
+                <button id="btnInvert" class="win-btn">INVERT DEPTH</button>
+            </div>
+
+            <div class="control-group">
+                <span class="group-label">Visuals</span>
+                <div class="fader-box">
+                    <span class="knob-label">BRIGHTNESS</span>
+                    <input type="range" id="bright" class="rack-knob" min="0.2" max="3" step="0.1" value="1.0">
+                    <span class="val-txt" id="v-bright">1.0</span>
+                </div>
+                <div class="fader-box">
+                    <span class="knob-label">SATURATION</span>
+                    <input type="range" id="saturation" class="rack-knob" min="0.0" max="2.0" step="0.05" value="1.0">
+                    <span class="val-txt" id="v-saturation">1.0</span>
+                </div>
+                <div class="fader-box">
+                    <span class="knob-label">SIGNAL DEPTH</span>
+                    <input type="range" id="depth" class="rack-knob" min="0" max="600" value="150">
+                    <span class="val-txt" id="v-depth">150</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <span class="group-label">System</span>
+                <button id="btnOut" class="win-btn">OUT</button>
+                <button id="btnSnap" class="win-btn">SNAPSHOT</button>
+                <button id="btnRecord" class="win-btn">REC VIDEO (HQ)</button>
+                <button id="btnReset" class="win-btn">RESET ALL</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="license-bar">LICENCIA — ORIGINES BY: CANAEM BRICEÑO Y RICARDO ARISPE</div>
+</div>
+
+<video id="hidden-video" loop muted playsinline autoplay style="display:none;"></video>
+<audio id="hidden-audio" loop style="display:none;"></audio>
+<canvas id="hidden-canvas" style="display:none;"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+    {
+        let scene, camera, renderer, linesGroup;
+        const DEFAULT_PARAMS = { 
+            spacing: 6, scale: 1.25, bright: 1, saturation: 1.0, depth: 150, 
+            mode: 'bw', micSens: 1.5, invert: 1,
+            lineColor: '#ffffff', bgColor: '#000000'
+        };
+        let params = { ...DEFAULT_PARAMS };
+        let targetRot = { x: 0, y: 0 }, currRot = { x: 0, y: 0 }, isDown = false, m = { x: 0, y: 0 };
+        let stream = null, audioCtx = null, analyzer = null, dataArray = null, isAudioActive = false;
+        let sourceNode = null, audioTrackSource = null;
+        let smoothAudio = 0, videoDevices = [], currentDeviceIdx = 0;
+        
+        let mediaRecorder = null;
+        let isRecording = false;
+        let recVideoTrack = null;
+
+        const videoEl = document.getElementById('hidden-video');
+        const audioEl = document.getElementById('hidden-audio');
+        const procCanvas = document.getElementById('hidden-canvas');
+        const procCtx = procCanvas.getContext('2d', { alpha: false, willReadFrequently: true });
+        const viewportEl = document.getElementById('viewport');
+        let sourceType = null, isProcessing = false;
+
+        // Elementos del Reproductor
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const playerScrub = document.getElementById('playerScrub');
+        const playerTime = document.getElementById('playerTime');
+        let activeMediaElement = null; // Guardará el elemento de medios que esté sonando/reproduciéndose
+
+        const onDragStart = (e) => { isDown = true; m.x = e.clientX; m.y = e.clientY; };
+        const onDragMove = (e) => {
+            if (!isDown) return;
+            targetRot.y += (e.clientX - m.x) * 0.01;
+            targetRot.x += (e.clientY - m.y) * 0.01;
+            m.x = e.clientX; m.y = e.clientY;
+        };
+        const onDragEnd = () => { isDown = false; };
+        const onWheel = (e) => {
+            camera.position.z += e.deltaY * 0.8;
+            camera.position.z = Math.max(100, Math.min(camera.position.z, 5000));
+            e.preventDefault();
+        };
+
+        const init = () => {
+            const container = document.getElementById('viewport');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(params.bgColor);
+            linesGroup = new THREE.Group();
+            scene.add(linesGroup);
+            
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 1, 10000);
+            camera.position.z = 800;
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.domElement.style.width = '100%';
+            renderer.domElement.style.height = '100%';
+            container.appendChild(renderer.domElement);
+            renderer.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault(), false);
+
+            document.getElementById('lineColor').oninput = (e) => { params.lineColor = e.target.value; };
+            document.getElementById('bgColor').oninput = (e) => { 
+                params.bgColor = e.target.value; 
+                scene.background.set(params.bgColor);
+            };
+
+            document.querySelectorAll('input[type=range].rack-knob').forEach(i => {
+                i.oninput = (e) => {
+                    params[e.target.id] = parseFloat(e.target.value);
+                    document.getElementById('v-'+e.target.id).innerText = e.target.value;
+                };
+            });
+
+            container.addEventListener('mousedown', onDragStart);
+            window.addEventListener('mousemove', onDragMove);
+            window.addEventListener('mouseup', onDragEnd);
+            container.addEventListener('wheel', onWheel, { passive: false });
+
+            document.getElementById('btnCam').onclick = toggleCamera;
+            document.getElementById('btnSwitchCam').onclick = switchCamera;
+            document.getElementById('btnMic').onclick = toggleMic;
+            document.getElementById('audio-input').onchange = handleAudioLoad;
+            document.getElementById('btnInvert').onclick = () => { params.invert *= -1; };
+            document.getElementById('btnSnap').onclick = takeSnap;
+            document.getElementById('btnRecord').onclick = toggleRecording;
+            document.getElementById('btnReset').onclick = resetParams;
+            document.getElementById('btnOut').onclick = togglePopout;
+            document.getElementById('file-input').onchange = handleMediaLoad;
+            document.getElementById('btnColor').onclick = () => { params.mode = 'color'; updateUI('btnColor'); };
+            document.getElementById('btnBW').onclick = () => { params.mode = 'bw'; updateUI('btnBW'); };
+
+            // Listeners del Reproductor de Control de Medios
+            btnPlayPause.onclick = togglePlayPause;
+            playerScrub.oninput = handleScrub;
+
+            // Eventos para actualizar la barra cuando los elementos nativos cambien
+            [videoEl, audioEl].forEach(el => {
+                el.addEventListener('timeupdate', updatePlayerProgress);
+                el.addEventListener('durationchange', updatePlayerProgress);
+            });
+
+            const syncStage = () => {
+                const el = document.fullscreenElement || container;
+                camera.aspect = el.clientWidth / Math.max(1, el.clientHeight);
+                camera.updateProjectionMatrix();
+                renderer.setSize(el.clientWidth, el.clientHeight);
+            };
+
+            const toggleFullscreen = (el) => {
+                if (!el || !el.requestFullscreen) return;
+                if (document.fullscreenElement === el) {
+                    document.exitFullscreen().catch(() => {});
+                    return;
+                }
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {}).then(() => el.requestFullscreen().catch(() => {}));
+                    return;
+                }
+                el.requestFullscreen().catch(err => console.error(`Error Fullscreen: ${err.message}`));
+            };
+
+            window.addEventListener('keydown', (e) => {
+                const tag = (e.target && e.target.tagName) || '';
+                if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && e.target.type === 'text')) return;
+                if (e.key === 'F11' || e.keyCode === 122) {
+                    e.preventDefault();
+                    toggleFullscreen(document.documentElement);
+                } else if (e.key === 'f' || e.key === 'F') {
+                    e.preventDefault();
+                    toggleFullscreen(container);
+                }
+            });
+
+            document.addEventListener('fullscreenchange', syncStage);
+            window.addEventListener('resize', syncStage);
+
+        };
+
+        /* Lógica del Reproductor de Control */
+        const formatTime = (secs) => {
+            if (isNaN(secs)) return "00:00";
+            const m = Math.floor(secs / 60).toString().padStart(2, '0');
+            const s = Math.floor(secs % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        };
+
+        const setupPlayerUI = (mediaElement) => {
+            activeMediaElement = mediaElement;
+            btnPlayPause.disabled = false;
+            playerScrub.disabled = false;
+            btnPlayPause.innerText = mediaElement.paused ? "PLAY" : "PAUSE";
+        };
+
+        const togglePlayPause = () => {
+            if (!activeMediaElement) return;
+            if (activeMediaElement.paused) {
+                activeMediaElement.play();
+                btnPlayPause.innerText = "PAUSE";
+            } else {
+                activeMediaElement.pause();
+                btnPlayPause.innerText = "PLAY";
+            }
+        };
+
+        const handleScrub = (e) => {
+            if (!activeMediaElement || !activeMediaElement.duration) return;
+            const targetTime = (e.target.value / 100) * activeMediaElement.duration;
+            activeMediaElement.currentTime = targetTime;
+        };
+
+        const updatePlayerProgress = () => {
+            if (!activeMediaElement || !activeMediaElement.duration) return;
+            const current = activeMediaElement.currentTime;
+            const duration = activeMediaElement.duration;
+            
+            playerScrub.value = (current / duration) * 100;
+            playerTime.innerText = `${formatTime(current)} / ${formatTime(duration)}`;
+        };
+
+        const disablePlayerUI = () => {
+            activeMediaElement = null;
+            btnPlayPause.disabled = true;
+            playerScrub.disabled = true;
+            playerScrub.value = 0;
+            playerTime.innerText = "00:00 / 00:00";
+            btnPlayPause.innerText = "PAUSE";
+        };
+
+        const initAudioCtx = () => {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                analyzer = audioCtx.createAnalyser();
+                analyzer.fftSize = 256;
+                dataArray = new Uint8Array(analyzer.frequencyBinCount);
+            }
+        };
+
+        const toggleMic = async () => {
+            initAudioCtx();
+            if (isAudioActive && sourceNode) { 
+                isAudioActive = false; 
+                document.getElementById('btnMic').classList.remove('active-mode');
+                return; 
+            }
+            try {
+                const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                if(sourceNode) sourceNode.disconnect();
+                sourceNode = audioCtx.createMediaStreamSource(micStream);
+                sourceNode.connect(analyzer);
+                isAudioActive = true;
+                document.getElementById('btnMic').classList.add('active-mode');
+                document.getElementById('btnAudioTrack').classList.remove('audio-track-mode');
+                audioEl.pause();
+                if (activeMediaElement === audioEl) disablePlayerUI();
+            } catch (e) { alert("Mic Access Denied"); }
+        };
+
+        const handleAudioLoad = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            initAudioCtx();
+            const url = URL.createObjectURL(file);
+            audioEl.src = url;
+            audioEl.play();
+
+            if (!audioTrackSource) {
+                audioTrackSource = audioCtx.createMediaElementSource(audioEl);
+            }
+            
+            audioTrackSource.connect(analyzer);
+            analyzer.connect(audioCtx.destination);
+            
+            isAudioActive = true;
+            document.getElementById('btnAudioTrack').classList.add('audio-track-mode');
+            document.getElementById('btnMic').classList.remove('active-mode');
+
+            setupPlayerUI(audioEl);
+        };
+
+        const resetParams = () => {
+            params = { ...DEFAULT_PARAMS };
+            document.getElementById('lineColor').value = params.lineColor;
+            document.getElementById('bgColor').value = params.bgColor;
+            scene.background.set(params.bgColor);
+            ['micSens', 'spacing', 'bright', 'saturation', 'depth'].forEach(id => {
+                document.getElementById(id).value = params[id];
+                document.getElementById('v-' + id).innerText = params[id];
+            });
+            targetRot.x = 0; targetRot.y = 0;
+            camera.position.z = 800;
+            updateUI(params.mode === 'color' ? 'btnColor' : 'btnBW');
+        };
+
+        const toggleRecording = () => {
+            const btn = document.getElementById('btnRecord');
+            if (isRecording) {
+                try {
+                    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+                } catch (e) { console.error(e); }
+                isRecording = false;
+                recVideoTrack = null;
+                btn.innerText = "REC VIDEO (HQ)";
+                btn.classList.remove('recording-mode');
+                return;
+            }
+            if (typeof MediaRecorder === 'undefined') { alert("MediaRecorder no disponible"); return; }
+            const types = ['video/webm; codecs=vp9', 'video/webm; codecs=vp8', 'video/webm'];
+            const mimeType = types.find(t => MediaRecorder.isTypeSupported(t));
+            if (!mimeType) { alert("Este navegador no soporta grabación WebM"); return; }
+            if (typeof renderer.domElement.captureStream !== 'function') { alert("Este navegador no puede capturar el canvas"); return; }
+
+            const canvasStream = renderer.domElement.captureStream(0);
+            recVideoTrack = canvasStream.getVideoTracks()[0];
+            if (!recVideoTrack) { alert("No se pudo crear la pista de vídeo"); return; }
+            let recDest = null;
+            let audioTracks = [];
+            if (isAudioActive && audioCtx) {
+                recDest = audioCtx.createMediaStreamDestination();
+                if (audioTrackSource) audioTrackSource.connect(recDest);
+                if (sourceNode) sourceNode.connect(recDest);
+                audioTracks = recDest.stream.getAudioTracks();
+            }
+            const stream = new MediaStream([
+                ...canvasStream.getVideoTracks(),
+                ...audioTracks
+            ]);
+            const chunks = [];
+            try {
+                mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 16000000 });
+            } catch (e) {
+                alert("No se pudo iniciar la grabación: " + e.message);
+                if (recDest) {
+                    try { audioTrackSource && audioTrackSource.disconnect(recDest); } catch {}
+                    try { sourceNode && sourceNode.disconnect(recDest); } catch {}
+                }
+                recVideoTrack = null;
+                return;
+            }
+            mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+            mediaRecorder.onerror = (e) => {
+                console.error(e);
+                isRecording = false;
+                recVideoTrack = null;
+                btn.innerText = "REC VIDEO (HQ)";
+                btn.classList.remove('recording-mode');
+                alert("Error grabando: " + (e.error && e.error.message ? e.error.message : e.type));
+            };
+            mediaRecorder.onstop = () => {
+                if (recDest) {
+                    try { audioTrackSource && audioTrackSource.disconnect(recDest); } catch {}
+                    try { sourceNode && sourceNode.disconnect(recDest); } catch {}
+                }
+                recVideoTrack = null;
+                if (!chunks.length) { console.warn('Grabación sin datos'); return; }
+                const blob = new Blob(chunks, { type: 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `rutt_etra_${Date.now()}.webm`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            };
+            mediaRecorder.start(1000);
+            try { recVideoTrack.requestFrame(); } catch {}
+            isRecording = true;
+            btn.innerText = "STOP REC";
+            btn.classList.add('recording-mode');
+        };
+
+        const takeSnap = () => {
+            renderer.render(scene, camera);
+            const link = document.createElement('a');
+            link.download = `snap_${Date.now()}.png`;
+            link.href = renderer.domElement.toDataURL('image/png');
+            link.click();
+        };
+
+        const enumerateDevices = async () => {
+            try {
+                const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                tempStream.getTracks().forEach(t => t.stop());
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                videoDevices = devices.filter(d => d.kind === 'videoinput');
+                const integratedIdx = videoDevices.findIndex(d => ['integrated', 'built-in', 'front', 'facetime', 'internal'].some(kw => d.label.toLowerCase().includes(kw)));
+                if (integratedIdx !== -1) currentDeviceIdx = integratedIdx;
+            } catch (e) { console.error(e); }
+        };
+
+        const toggleCamera = async () => {
+            if (stream) { stopStream(); document.getElementById('btnCam').classList.remove('active-mode'); return; }
+            await enumerateDevices(); startCamera();
+        };
+
+        const switchCamera = async () => {
+            if (videoDevices.length > 1) { currentDeviceIdx = (currentDeviceIdx + 1) % videoDevices.length; if(stream) { stopStream(); startCamera(); } }
+        };
+
+        const startCamera = async () => {
+            try {
+                const constr = videoDevices.length > 0 ? { video: { deviceId: { exact: videoDevices[currentDeviceIdx].deviceId } } } : { video: true };
+                stream = await navigator.mediaDevices.getUserMedia(constr);
+                videoEl.srcObject = stream; await videoEl.play();
+                sourceType = 'video'; document.getElementById('btnCam').classList.add('active-mode');
+                videoEl.onloadedmetadata = () => { procCanvas.width = 320; procCanvas.height = Math.floor(320 * (videoEl.videoHeight / videoEl.videoWidth)); };
+                
+                // Las cámaras en vivo no tienen línea de tiempo manejable
+                disablePlayerUI();
+            } catch (e) { console.error(e); }
+        };
+
+        const stopStream = () => { if(stream) { stream.getTracks().forEach(t => t.stop()); stream = null; videoEl.srcObject = null; sourceType = null; } };
+
+        const handleMediaLoad = (e) => {
+            stopStream();
+            const file = e.target.files[0]; if (!file) return;
+            const url = URL.createObjectURL(file);
+            if (file.type.startsWith('video')) {
+                sourceType = 'video'; videoEl.src = url; videoEl.play();
+                videoEl.onloadedmetadata = () => { procCanvas.width = 320; procCanvas.height = Math.floor(320 * (videoEl.videoHeight / videoEl.videoWidth)); };
+                setupPlayerUI(videoEl);
+            } else {
+                sourceType = 'image'; const img = new Image();
+                img.onload = () => { procCanvas.width = 320; procCanvas.height = Math.floor(320 * (img.height / img.width)); procCtx.drawImage(img, 0, 0, 320, procCanvas.height); updateGeometry(); };
+                img.src = url;
+                disablePlayerUI(); // Las imágenes estáticas no requieren reproducción continua
+            }
+        };
+
+        let lineMaterial = null;
+        let rowLines = [];
+        let meshKey = '';
+
+        const rebuildRows = (imgW, rows) => {
+            for (const row of rowLines) { row.geo.dispose(); linesGroup.remove(row.line); }
+            rowLines = [];
+            if (!lineMaterial) lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true });
+            for (let r = 0; r < rows; r++) {
+                const pos = new Float32Array(imgW * 3);
+                const col = new Float32Array(imgW * 3);
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+                const line = new THREE.Line(geo, lineMaterial);
+                line.frustumCulled = false;
+                linesGroup.add(line);
+                rowLines.push({ line, geo, pos, col });
+            }
+        };
+
+        const updateGeometry = () => {
+            if (isProcessing) return;
+            const imgW = procCanvas.width, imgH = procCanvas.height;
+            if (imgW < 2 || imgH === 0) return;
+
+            isProcessing = true;
+            const data = procCtx.getImageData(0, 0, imgW, imgH).data;
+
+            if (isAudioActive && analyzer) {
+                analyzer.getByteFrequencyData(dataArray);
+                let sum = 0; for(let i=0; i<dataArray.length; i++) sum += dataArray[i];
+                let audioNorm = (sum / dataArray.length) / 255;
+                smoothAudio += (audioNorm * params.micSens - smoothAudio) * 0.4;
+            } else {
+                smoothAudio = 0;
+            }
+
+            const finalDepth = (params.depth + (smoothAudio * 1000)) * params.invert;
+            const finalBright = isAudioActive ? (params.bright * (0.3 + smoothAudio * 5)) : params.bright;
+
+            const spacing = Math.max(1, Math.round(params.spacing));
+            const rows = Math.ceil(imgH / spacing);
+            const key = imgW + 'x' + imgH + '@' + spacing;
+            if (key !== meshKey) { rebuildRows(imgW, rows); meshKey = key; }
+
+            const customLineColor = new THREE.Color(params.lineColor);
+            const c = new THREE.Color();
+            const scale = params.scale;
+            const halfW = imgW / 2, halfH = imgH / 2;
+            const colorMode = params.mode === 'color';
+            const saturation = params.saturation;
+
+            for (let r = 0; r < rows; r++) {
+                const y = r * spacing;
+                const row = rowLines[r];
+                const pos = row.pos, col = row.col;
+                const base = Math.floor(y) * imgW * 4;
+                let p = 0;
+                for (let x = 0; x < imgW; x += 1) {
+                    const i = base + x * 4;
+                    let r0 = data[i]/255, g0 = data[i+1]/255, b0 = data[i+2]/255;
+
+                    const avg = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+
+                    pos[p] = (x - halfW) * scale;
+                    pos[p + 1] = (halfH - y) * scale;
+                    pos[p + 2] = (avg - 0.5) * finalDepth;
+
+                    if (colorMode) { 
+                        if (saturation !== 1.0) {
+                            c.setRGB(r0, g0, b0);
+                            const hsl = {};
+                            c.getHSL(hsl);
+                            hsl.s = Math.max(0, Math.min(1, hsl.s * saturation));
+                            c.setHSL(hsl.h, hsl.s, hsl.l);
+                            r0 = c.r; g0 = c.g; b0 = c.b;
+                        }
+                        c.setRGB(r0 * finalBright, g0 * finalBright, b0 * finalBright); 
+                    } 
+                    else { 
+                        c.copy(customLineColor).multiplyScalar(avg * finalBright); 
+                    }
+                    col[p] = c.r; col[p + 1] = c.g; col[p + 2] = c.b;
+                    p += 3;
+                }
+                row.geo.attributes.position.needsUpdate = true;
+                row.geo.attributes.color.needsUpdate = true;
+            }
+            isProcessing = false;
+        };
+
+        let lastStep = 0, lastGeo = 0;
+        const step = () => {
+            const now = performance.now();
+            if (now - lastStep < 15) return;
+            lastStep = now;
+            window.__rutFrames = (window.__rutFrames || 0) + 1;
+            if (sourceType === 'video' && videoEl.readyState >= 2) { 
+                if (now - lastGeo >= 30) {
+                    lastGeo = now;
+                    procCtx.drawImage(videoEl, 0, 0, procCanvas.width, procCanvas.height); 
+                    updateGeometry(); 
+                }
+            } 
+            else if (isAudioActive && (sourceType === 'image' || sourceType === 'video')) { 
+                updateGeometry(); 
+            }
+            currRot.x += (targetRot.x - currRot.x) * 0.1; currRot.y += (targetRot.y - currRot.y) * 0.1;
+            linesGroup.rotation.set(currRot.x, currRot.y, 0);
+            camera.aspect = viewportEl.clientWidth / Math.max(1, viewportEl.clientHeight);
+            camera.updateProjectionMatrix();
+            if (!document.hidden) renderer.render(scene, camera);
+            if (isRecording && recVideoTrack) {
+                try { recVideoTrack.requestFrame(); } catch {}
+            }
+        };
+
+        const startBgLoops = () => {
+            let rafId = 0, tickId = 0;
+            const frame = () => { rafId = requestAnimationFrame(frame); step(); };
+            const sync = () => {
+                if (document.hidden) {
+                    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                    if (!tickId) tickId = setInterval(step, 16);
+                } else {
+                    if (tickId) { clearInterval(tickId); tickId = 0; }
+                    lastStep = 0; lastGeo = 0;
+                    if (!rafId) rafId = requestAnimationFrame(frame);
+                }
+            };
+            document.addEventListener('visibilitychange', sync);
+            sync();
+        };
+
+        const updateUI = (id) => {
+            document.getElementById('btnColor').classList.toggle('active-mode', id==='btnColor');
+            document.getElementById('btnBW').classList.toggle('active-mode', id==='btnBW');
+        };
+
+        const POP_KEY = 'rut.popout.box';
+        const POP_W = 1280;
+        const POP_H = 720;
+
+        let popWin = null, popRenderer = null, popCanvas = null, popFitted = false;
+        let popRaf = 0, popLast = 0, popViewW = POP_W, popViewH = POP_H;
+
+        const popIsOpen = () => Boolean(popWin && !popWin.closed);
+        const popStopLoop = () => {
+            if (popRaf && popIsOpen()) { try { popWin.cancelAnimationFrame(popRaf); } catch {} }
+            popRaf = 0;
+        };
+
+        const popReadBox = () => {
+            try {
+                const raw = localStorage.getItem(POP_KEY);
+                const b = raw ? JSON.parse(raw) : null;
+                if (b && Number.isFinite(b.x) && Number.isFinite(b.y) && b.w > 200 && b.h > 200) return b;
+            } catch {}
+            return null;
+        };
+
+        const popSaveBox = () => {
+            if (!popIsOpen() || popWin.document.fullscreenElement) return;
+            const scr = popWin.screen;
+            if (scr && popWin.outerWidth >= scr.width && popWin.outerHeight >= scr.height) return;
+            try {
+                localStorage.setItem(POP_KEY, JSON.stringify({
+                    x: popWin.screenX, y: popWin.screenY,
+                    w: popWin.outerWidth, h: popWin.outerHeight
+                }));
+            } catch {}
+        };
+
+        const popMeasure = () => {
+            if (!popIsOpen()) return;
+            popViewW = Math.max(1, popWin.innerWidth);
+            popViewH = Math.max(1, popWin.innerHeight);
+            if (popRenderer) popRenderer.setSize(popViewW, popViewH);
+        };
+
+        const popToggleFullscreen = () => {
+            if (!popIsOpen()) return;
+            const d = popWin.document;
+            if (d.fullscreenElement) { d.exitFullscreen().catch(() => {}); return; }
+            if (!d.documentElement.requestFullscreen) return;
+            popSaveBox();
+            d.documentElement.requestFullscreen().catch(() => {});
+        };
+
+        const popFitWindow = () => {
+            if (!popIsOpen() || popFitted) return false;
+            const innerW = popWin.innerWidth, innerH = popWin.innerHeight;
+            if (!(innerW > 0 && innerH > 0)) return false;
+            popWin.resizeTo(POP_W + (popWin.outerWidth - innerW), POP_H + (popWin.outerHeight - innerH));
+            popFitted = true;
+            return true;
+        };
+
+        const updatePopButton = (on) => {
+            const btn = document.getElementById('btnOut');
+            if (!btn) return;
+            btn.textContent = on ? 'OUT ACTIVO' : 'OUT';
+            btn.classList.toggle('active-mode', on);
+        };
+
+        const popBuildDoc = () => {
+            const d = popWin.document;
+            d.title = 'Rutt-Etra - out';
+            d.documentElement.style.cssText = 'background:#000;overflow:hidden;height:100%';
+            d.body.style.cssText = 'margin:0;padding:0;background:#000;overflow:hidden;height:100vh;width:100vw';
+            const c = d.createElement('canvas');
+            c.style.cssText = 'display:block';
+            d.body.appendChild(c);
+            popCanvas = c;
+            popRenderer = new THREE.WebGLRenderer({ canvas: c, antialias: false, powerPreference: 'low-power' });
+            popMeasure();
+            c.addEventListener('webglcontextlost', (e) => e.preventDefault(), false);
+            c.addEventListener('mousedown', onDragStart);
+            c.addEventListener('wheel', onWheel, { passive: false });
+            popWin.addEventListener('mousemove', onDragMove);
+            popWin.addEventListener('mouseup', onDragEnd);
+            popWin.addEventListener('keydown', (e) => {
+                if (e.key !== 'f' && e.key !== 'F' && e.key !== 'F11') return;
+                e.preventDefault();
+                popToggleFullscreen();
+            });
+            popWin.addEventListener('resize', popMeasure);
+            d.addEventListener('fullscreenchange', popMeasure);
+        };
+
+        const openPopout = () => {
+            const box = popReadBox();
+            const feats = 'menubar=no,toolbar=no,location=no,status=no';
+            popWin = box
+                ? window.open('', 'rut-popout', `${feats},left=${box.x},top=${box.y},width=${box.w},height=${box.h}`)
+                : window.open('', 'rut-popout', `${feats},width=${POP_W},height=${POP_H}`);
+            if (!popWin) return false;
+            popBuildDoc();
+            popFitted = Boolean(box);
+            if (!popFitted && !popFitWindow()) setTimeout(popFitWindow, 300);
+            popWin.focus();
+            popWin.addEventListener('beforeunload', popSaveBox);
+            popLast = 0;
+            popRaf = popWin.requestAnimationFrame(popLoop);
+            return true;
+        };
+
+        const closePopout = () => {
+            if (popIsOpen()) {
+                popSaveBox();
+                popWin.removeEventListener('beforeunload', popSaveBox);
+                popWin.close();
+            }
+            popStopLoop();
+            if (popRenderer) {
+                popRenderer.forceContextLoss();
+                popRenderer.dispose();
+            }
+            popWin = null; popRenderer = null; popCanvas = null;
+            updatePopButton(false);
+        };
+
+        const togglePopout = () => {
+            if (popIsOpen()) { closePopout(); return; }
+            updatePopButton(openPopout());
+        };
+
+        const popLoop = () => {
+            if (!popIsOpen()) { popRaf = 0; return; }
+            popRaf = popWin.requestAnimationFrame(popLoop);
+            const now = performance.now();
+            if (now - popLast < 33) return;
+            popLast = now;
+            if (!popRenderer || popWin.document.visibilityState !== 'visible') return;
+            try {
+                camera.aspect = popViewW / popViewH;
+                camera.updateProjectionMatrix();
+                popRenderer.render(scene, camera);
+            } catch {
+                closePopout();
+            }
+        };
+
+        window.addEventListener('beforeunload', () => closePopout());
+        window.addEventListener('pagehide', () => closePopout());
+
+        window.onresize = () => {
+            const c = document.getElementById('viewport');
+            camera.aspect = c.clientWidth / c.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(c.clientWidth, c.clientHeight);
+        };
+        init();
+        startBgLoops();
+    }
+</script>
+</body>
+</html>
